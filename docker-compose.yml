@@ -1,4 +1,27 @@
 services:
+  mysql:
+    image: mysql:8.0
+    container_name: helpdesk-mysql
+    restart: unless-stopped
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-time-zone=+07:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: helpdesk
+      MYSQL_USER: helpdesk
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: Asia/Jakarta
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   n8n:
     image: docker.n8n.io/n8nio/n8n:latest
     container_name: n8n
@@ -8,11 +31,12 @@ services:
     environment:
       - GENERIC_TIMEZONE=Asia/Jakarta
       - TZ=Asia/Jakarta
-      - N8N_SECURE_COOKIE=false
-      - N8N_HOST=192.168.137.73
+      - N8N_HOST=${SERVER_IP}
       - N8N_PORT=5678
       - N8N_PROTOCOL=http
-      - WEBHOOK_URL=http://192.168.137.73:5678/
+      - N8N_SECURE_COOKIE=false
+      - WEBHOOK_URL=http://${SERVER_IP}:5678/
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
       - N8N_RUNNERS_ENABLED=true
     volumes:
       - n8n_data:/home/node/.n8n
@@ -20,23 +44,19 @@ services:
       mysql:
         condition: service_healthy
 
-  mysql:
-    image: mysql:8.0
-    container_name: helpdesk-mysql
+  nocodb:
+    image: nocodb/nocodb:latest
+    container_name: helpdesk-nocodb
     restart: unless-stopped
-    environment:
-      MYSQL_DATABASE: helpdesk
-      MYSQL_USER: helpdesk
-      MYSQL_PASSWORD: GANTI_PASSWORD_KUAT
-      MYSQL_ROOT_PASSWORD: GANTI_ROOT_PASSWORD_KUAT
+    ports:
+      - "8080:8080"
     volumes:
-      - mysql_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      - nocodb_data:/usr/app/data
+    depends_on:
+      mysql:
+        condition: service_healthy
 
 volumes:
-  n8n_data:
   mysql_data:
+  n8n_data:
+  nocodb_data:
